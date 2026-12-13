@@ -335,7 +335,9 @@ RoofControl(
 	max_position_1 	:= 205,
 	max_position_2 	:= 203,
 	max_position_diff	:= 3,
-	limit_slowdown	:= 5
+	limit_slowdown	:= 5,
+	// MONETN#85: the E-stop circuit cuts the roof drives; without this a repeated Close() ends in a stall error
+	drives_enabled	:= NOT SafetyHandling.estop
 );
 PendantControl(
 	eTelescopeMode	:= eTelescopeMode,	// MONETcommon#177: unwired it is off; the pendant gates on it from MONETcommon 0.18.0
@@ -357,9 +359,9 @@ MqttWatchdog(bConnected := fbComm.bConnected, iTelescope := TelescopeControl, iR
 // is active. Only in automatic mode (cabinet selector), the same condition as the TelescopeControl call above, and only
 // while bRoofCloseOnErrorEnable. Called every scan while requested, like the watchdog: Close() only sets the roof target
 // speed (nothing when already closed), so repeating it is harmless, and it re-issues the close after a roof reset.
-// E-stop: the E-stop circuit also cuts the roof drives, so the close cannot act during the E-stop; the request stays
-// latched and the close takes effect after the release and restart of the roof drives (a roof error latched meanwhile
-// needs a roof reset first).
+// E-stop: the E-stop circuit also cuts the roof drives, so the close cannot act during the E-stop. RoofControl holds
+// the roofs while SafetyHandling.estop is TRUE (drives_enabled, MONETN#85), so no stall error latches; the request
+// stays latched and the close takes effect as soon as the E-stop state is gone.
 IF bRoofCloseOnErrorEnable AND eTelescopeMode = E_TelescopeMode.automatic AND TelescopeControl.bCloseRoofRequest THEN
 	RoofControl.Close();
 END_IF
