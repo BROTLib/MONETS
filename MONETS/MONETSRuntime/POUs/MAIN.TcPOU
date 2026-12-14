@@ -152,7 +152,8 @@ CabinetControl(
 	bEstop				:= SafetyHandling.estop,
 	bSafetyError		:= SafetyHandling.error,
 	bSafetyAckPending	:= SafetyHandling.RestartPending,
-	bPendantActive		:= PendantControl.bEnable
+	bPendantActive		:= PendantControl.bEnable,
+	bCoversOpen			:= CoverControl.Opened	// MONETcommon#302: the brake-clear key releases the brake only with the covers open
 );
 
 // telescope mode
@@ -171,8 +172,8 @@ IF eTelescopeMode = E_TelescopeMode.manual OR eTelescopeMode = E_TelescopeMode.o
 	IF CabinetControl.IsStopPushed() THEN
 		HydraulicsControl.Enable := FALSE;
 	END_IF
-	brakeClearing := CabinetControl.AreBreakesCleared();
-	HydraulicsControl.ManualBrake(brakeClearing);	// HalfBROT#31: one open request per rising edge of the switch, no re-open after the brake dropped
+	brakeClearing := CabinetControl.bBrakeClearing;	// MONETcommon#302: key on and covers open, or maintenance override
+	HydraulicsControl.ManualBrake(CabinetControl.bBrakeRelease);	// HalfBROT#31: one open request per turn of the key, no re-open after the brake dropped
 END_IF
 
 // clear errors: SafetyHandling.resetRequest (see call below) toggles Restart/ErrAck,
