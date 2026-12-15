@@ -28,6 +28,7 @@ VAR
 	TelescopeControl	: FB_MonetTelescopeControl(comm := fbComm);
 	TelescopeAuxiliary  : FB_MonetsTelescopeAuxiliary(comm := fbComm);
 	PendantControl		: FB_MonetPendantControl(comm := fbComm);
+	LocalPowerOn		: FB_MonetLocalPowerOn;	// power-on from the HMI with the switch on Local, confirmed with the cabinet Start button
 	// MONETcommon#24 step 2c: motion limits of the telescope; the other fields keep the BROTLib defaults.
 	// fElevationMoveVelocity: deg/s for every elevation move (home, park, slew); must not exceed the NC maximum velocity of
 	// the elevation axis (3.0), MONETS#40. Was the deprecated input TelescopeControl.fElevationMoveVelocity up to MONETcommon 0.14.
@@ -228,8 +229,23 @@ END_IF
 // telescope is ready when power available
 PowerMonitoring(phaseOK => ready);
 
-// only run TelescopeControl in automatic mode
-IF eTelescopeMode = E_TelescopeMode.automatic THEN
+// Power-on with the switch on Local (requested from the HMI, confirmed with the cabinet Start button): the telescope body runs
+// only for it. eTelescopeMode stays manual/off, so pendant, brake key and roof keep their Local behaviour.
+LocalPowerOn(
+	fbTelescope		:= TelescopeControl,
+	bLocal			:= CabinetControl.KeyLocal,
+	bPendantActive	:= PendantControl.bEnable,
+	bBrakeKey		:= CabinetControl.AreBrakesCleared(),
+	bEstop			:= SafetyHandling.estop,
+	bSafetyError	:= SafetyHandling.error,
+	bMainReady		:= ready,
+	bConfirmButton	:= CabinetControl.IsStartPushed(),
+	bCancelButton	:= CabinetControl.IsStopPushed(),
+	comm			:= fbComm
+);
+
+// only run TelescopeControl in automatic mode, and for a local power-on
+IF eTelescopeMode = E_TelescopeMode.automatic OR LocalPowerOn.bRunAutomatic THEN
 	TelescopeControl(
 		telescopeConfig := telescopeConfig,
 		sTelescopeName	:= 'MONET/S',				// log: "MONET/S startup finished"
@@ -280,6 +296,7 @@ Hmi(
 	ipRoof				:= RoofControl,
 	ipTelescopeStatus	:= TelescopeControl,
 	ipSafety			:= SafetyHandling,
+	ipLocalPowerOn		:= LocalPowerOn,
 	bTelescopeRunsInLocal	:= FALSE
 );
 
