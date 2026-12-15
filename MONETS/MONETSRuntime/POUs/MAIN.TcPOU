@@ -296,7 +296,8 @@ HydraulicsControl(
 	fMaxPanPercent	:= 70.0,	// suction starts at raw 6850 (was 50.0 with 3500..10200)
 	nMinValidPanLevel	:= nOilLevelMinValid,	// outside this raw range the level is not published and does not start/stop the suction (HalfBROT 0.5.6)
 	nMaxValidPanLevel	:= nOilLevelMaxValid,
-	bBrakeClearing	:= brakeClearing
+	bBrakeClearing	:= brakeClearing,
+	bAttended		:= CabinetControl.KeyLocal	// HalfBROT: no shut-off after 300 s with the brake closed while the key is on Local
 );
 ElevationControl(
 	stIn			:= GVL_IO.stElevationIn,
