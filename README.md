@@ -116,6 +116,9 @@ MAIN
 the cabinet key switch (off / manual / automatic) and performs MQTT host
 discovery via `FB_GetHostName`.
 
+In local mode the brake-clear key releases the Az/El brake only while all mirror covers are open; for maintenance, hold the Reset button while turning the key on
+([MONETcommon](https://github.com/BROTLib/MONETcommon#brake-release-at-the-cabinet-302)).
+
 ### Site-specific POUs
 
 - `FB_WeatherCheck` — polls the site weather station over HTTP and feeds the

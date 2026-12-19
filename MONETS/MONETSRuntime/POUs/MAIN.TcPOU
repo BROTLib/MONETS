@@ -28,6 +28,7 @@ VAR
 	TelescopeControl	: FB_MonetTelescopeControl(comm := fbComm);
 	TelescopeAuxiliary  : FB_MonetsTelescopeAuxiliary(comm := fbComm);
 	PendantControl		: FB_MonetPendantControl(comm := fbComm);
+	LocalOperation		: FB_MonetLocalOperation;	// power-on or park from the HMI with the switch on Local, confirmed with the cabinet Start button
 	// MONETcommon#24 step 2c: motion limits of the telescope; the other fields keep the BROTLib defaults.
 	// fElevationMoveVelocity: deg/s for every elevation move (home, park, slew); must not exceed the NC maximum velocity of
 	// the elevation axis (3.0), MONETS#40. Was the deprecated input TelescopeControl.fElevationMoveVelocity up to MONETcommon 0.14.
@@ -152,7 +153,8 @@ CabinetControl(
 	bEstop				:= SafetyHandling.estop,
 	bSafetyError		:= SafetyHandling.error,
 	bSafetyAckPending	:= SafetyHandling.RestartPending,
-	bPendantActive		:= PendantControl.bEnable
+	bPendantActive		:= PendantControl.bEnable,
+	bCoversOpen			:= CoverControl.Opened	// MONETcommon#302: the brake-clear key releases the brake only with the covers open
 );
 
 // telescope mode
@@ -171,8 +173,8 @@ IF eTelescopeMode = E_TelescopeMode.manual OR eTelescopeMode = E_TelescopeMode.o
 	IF CabinetControl.IsStopPushed() THEN
 		HydraulicsControl.Enable := FALSE;
 	END_IF
-	brakeClearing := CabinetControl.AreBreakesCleared();
-	HydraulicsControl.ManualBrake(brakeClearing);	// HalfBROT#31: one open request per rising edge of the switch, no re-open after the brake dropped
+	brakeClearing := CabinetControl.bBrakeClearing;	// MONETcommon#302: key on and covers open, or maintenance override
+	HydraulicsControl.ManualBrake(CabinetControl.bBrakeRelease);	// HalfBROT#31: one open request per turn of the key, no re-open after the brake dropped
 END_IF
 
 // clear errors: SafetyHandling.resetRequest (see call below) toggles Restart/ErrAck,
@@ -227,8 +229,23 @@ END_IF
 // telescope is ready when power available
 PowerMonitoring(phaseOK => ready);
 
-// only run TelescopeControl in automatic mode
-IF eTelescopeMode = E_TelescopeMode.automatic THEN
+// Power-on with the switch on Local (requested from the HMI, confirmed with the cabinet Start button): the telescope body runs
+// only for it. eTelescopeMode stays manual/off, so pendant, brake key and roof keep their Local behaviour.
+LocalOperation(
+	fbTelescope		:= TelescopeControl,
+	bLocal			:= CabinetControl.KeyLocal,
+	bPendantActive	:= PendantControl.bEnable,
+	bBrakeKey		:= CabinetControl.AreBrakesCleared(),
+	bEstop			:= SafetyHandling.estop,
+	bSafetyError	:= SafetyHandling.error,
+	bMainReady		:= ready,
+	bConfirmButton	:= CabinetControl.IsStartPushed(),
+	bCancelButton	:= CabinetControl.IsStopPushed(),
+	comm			:= fbComm
+);
+
+// only run TelescopeControl in automatic mode, and for a local power-on
+IF eTelescopeMode = E_TelescopeMode.automatic OR LocalOperation.bRunAutomatic THEN
 	TelescopeControl(
 		telescopeConfig := telescopeConfig,
 		sTelescopeName	:= 'MONET/S',				// log: "MONET/S startup finished"
@@ -279,6 +296,7 @@ Hmi(
 	ipRoof				:= RoofControl,
 	ipTelescopeStatus	:= TelescopeControl,
 	ipSafety			:= SafetyHandling,
+	ipLocalOperation	:= LocalOperation,
 	bTelescopeRunsInLocal	:= FALSE
 );
 
